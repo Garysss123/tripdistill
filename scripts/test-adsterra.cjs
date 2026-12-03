@@ -19,17 +19,22 @@ class El {
   remove() {this.removed = true;}
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function boot({lang='en',path='/',hasMain=true,mainWidth=600,footWidth=600,consent,legacyConsent,gpc=false,dnt='0'}={}) {
+function boot({lang='en',path='/',hasMain=true,mainWidth=600,footWidth=600,consent,legacyConsent,gpc=false,dnt='0',origin='https://tripdistill.com',outerFooterWidth,viewportWidth=1200}={}) {
   const main = new El(mainWidth), footer = new El(footWidth), heading = new El(), header = new El();
+  if (outerFooterWidth !== undefined) {
+    const outer = {clientWidth:outerFooterWidth,insertBefore(el){el.parentElement=this;}};
+    footer.parentElement.parentElement=outer;
+    footer.closest=()=>outer;
+  }
   const listeners = {}; let footerLoaded=false, n=0, resize;
   vm.runInNewContext(code, {
-    location:{pathname:path}, navigator:{globalPrivacyControl:gpc,doNotTrack:dnt},
+    location:{pathname:path,origin}, navigator:{globalPrivacyControl:gpc,doNotTrack:dnt},
     fetch:()=>{ throw Error("Consent must never use geolocation"); },
     localStorage:{getItem:k=>k===key?consent:legacyConsent,setItem:(_,v)=>{consent=v;}},
     matchMedia:()=>({matches:false}), getComputedStyle:()=>({paddingLeft:'0',paddingRight:'0'}),
     ResizeObserver:class {constructor(run){resize=run;}observe(){}},
     window:{addEventListener:(name,run)=>{listeners[name]=run;}},
-    document:{readyState:'complete',documentElement:{lang},getElementById:id=>id==='layout-header'?header:id==='layout-footer'?{}:id==='advertising'?heading:id==='trip-ad-preferences'&&heading.afterElements?{}:null,
+    document:{readyState:'complete',documentElement:{lang,clientWidth:viewportWidth},getElementById:id=>id==='layout-header'?header:id==='layout-footer'?{}:id==='advertising'?heading:id==='trip-ad-preferences'&&heading.afterElements?{}:null,
       querySelectorAll:()=>[...(hasMain?[main]:[]),...(footerLoaded?[footer]:[])],
       querySelector:s=>s.startsWith('main')?(hasMain?main:null):(footerLoaded?footer:null),
       createElement:tag=>{if(tag==='iframe')n++;return Object.assign(new El(),{tag});}}
@@ -42,10 +47,13 @@ const get = h=>h.children[0];
 function verify(placement,w,h,adKey) {
   const f=get(placement);
   assert.equal(f.tag,'iframe');assert.equal(f.width,String(w));assert.equal(f.height,String(h));
-  const c=JSON.parse(f.srcdoc.match(/window\.atOptions=(\{[^;]+\});/)[1]);
-  assert.equal(c.key,adKey);assert.equal(c.width,w);assert.equal(c.height,h);
-  assert.ok(f.srcdoc.includes('data-cfasync="false" src="https://bauval.org/22/'+adKey+'"'));
-  assert.ok(!f.attrs.sandbox.includes('allow-same-origin'));
+  const name=w===320?'mobile':'wide';
+  assert.equal(f.src,'https://trip-68e.pages.dev/adframes/'+name+'/');
+  assert.ok(f.attrs.sandbox.includes('allow-same-origin'));
+  assert.equal(f.referrerPolicy,'strict-origin');
+  const html=fs.readFileSync('dist/adframes/'+name+'/index.html','utf8');
+  assert.ok(html.includes(adKey)); assert.ok(html.includes('data-cfasync'));
+  assert.ok(html.includes('window.parent !== window') && html.includes('document.referrer'));
   assert.ok(!f.attrs.sandbox.includes('allow-top-navigation'));
 }
 const compact='fd6e32d7025a51383bee44b33d5e3e1d', wide='5264a7b002da84fe43423f6a9ba1d242';
@@ -65,9 +73,13 @@ for(const lang of ['en','zh-Hant','ja','ko','th']) {
   const [disclosure,prefs]=p.heading.afterElements; assert.ok(disclosure.textContent.includes('Adsterra')); assert.equal(prefs.children.length,3);
   prefs.children[1].listeners.click(); assert.equal(p.consent(),'no');
 }
+const narrow=boot({consent:'yes',mainWidth:325,footWidth:313,outerFooterWidth:345});narrow.ready();
+assert.equal(get(narrow.main),undefined);verify(narrow.footer,320,50,compact);
+const alias=boot({consent:'yes',origin:'https://trip-68e.pages.dev'});alias.ready();
+assert.equal(alias.frames(),0,'never grant same-origin scripting on the site copy');
 const reject=boot(); reject.ready(); reject.header.afterElements[0].children[1].children[1].listeners.click();
 assert.equal(reject.consent(),'no'); assert.equal(reject.frames(),0); assert.ok(reject.header.afterElements[0].removed);
-for(const opts of [{consent:'no'},{gpc:true,consent:'yes'},{dnt:'1',consent:'yes'},{mainWidth:319,footWidth:319,consent:'yes'},{legacyConsent:'yes'},{legacyConsent:'no'}]){
+for(const opts of [{consent:'no'},{gpc:true,consent:'yes'},{dnt:'1',consent:'yes'},{mainWidth:319,footWidth:319,consent:'yes'},{mainWidth:325,footWidth:320,viewportWidth:305,consent:'yes'},{legacyConsent:'yes'},{legacyConsent:'no'}]){
   const t=boot(opts);t.ready();assert.equal(t.frames(),0,JSON.stringify(opts));
 }
 const t=boot({consent:'yes',footWidth:467});t.ready();verify(t.footer,320,50,compact);

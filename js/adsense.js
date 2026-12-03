@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   const choiceKey = 'tripdistill-adsterra-consent-v2';
-  const primary = { key: 'fd6e32d7025a51383bee44b33d5e3e1d', width: 320, height: 50 };
-  const wide = { key: '5264a7b002da84fe43423f6a9ba1d242', width: 468, height: 60 };
+  const primary = { name: 'mobile', width: 320, height: 50 };
+  const wide = { name: 'wide', width: 468, height: 60 };
   const copy = {
     en: ['Advertisement', 'Advertising preferences', 'Allow Adsterra banners', 'Turn off Adsterra banners', 'Preference saved.', 'TripDistill uses Adsterra banners. If enabled, Adsterra may receive browser and network information and use cookies to serve and measure ads. Ads load only if you allow them. You can change your choice below.'],
     zh: ['廣告', '廣告偏好', '允許 Adsterra 橫幅', '停用 Adsterra 橫幅', '已儲存偏好。', 'TripDistill 使用 Adsterra 橫幅。啟用時，Adsterra 可能收到瀏覽器及網路資訊，並使用 Cookie 放送及衡量廣告。廣告只在你同意後載入。你可以在下方變更偏好。'],
@@ -11,6 +11,8 @@
     ko: ['광고', '광고 설정', 'Adsterra 배너 허용', 'Adsterra 배너 끄기', '설정이 저장되었습니다.', 'TripDistill은 Adsterra 배너를 사용합니다. 배너를 허용하면 광고 게재 및 측정을 위해 브라우저와 네트워크 정보가 Adsterra에 전달되고 쿠키가 사용될 수 있습니다. 광고는 동의한 경우에만 표시됩니다.'],
     th: ['โฆษณา', 'การตั้งค่าโฆษณา', 'อนุญาตแบนเนอร์ Adsterra', 'ปิดแบนเนอร์ Adsterra', 'บันทึกการตั้งค่าแล้ว', 'TripDistill ใช้แบนเนอร์ Adsterra เมื่อเปิดใช้งาน Adsterra อาจได้รับข้อมูลเบราว์เซอร์และเครือข่าย และใช้คุกกี้เพื่อแสดงและวัดผลโฆษณา โฆษณาจะโหลดต่อเมื่อคุณอนุญาต']
   };
+  const adOrigin = "https://trip-68e.pages.dev";
+  const allowedParent = ["https://tripdistill.com","https://www.tripdistill.com"].includes(location.origin);
   const labels = copy[document.documentElement.lang.toLowerCase().split('-')[0]] || copy.en;
   const path = location.pathname.replace(/^\/(?:zh|ja|ko|th)(?=\/|$)/, '');
   const excluded = /^\/(?:about|contact|privacy-policy|terms-of-use|404\.html|qa)(?:\/|$)/.test(path);
@@ -27,12 +29,11 @@
     frame.width = String(unit.width);
     frame.height = String(unit.height);
     frame.title = labels[0] + ' · Adsterra';
-    frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+    // The frame is intentionally cross-origin, so its scripts cannot access TripDistill.
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
     frame.loading = 'lazy';
-    frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<style>html,body{margin:0;width:' + unit.width + 'px;height:' + unit.height + 'px;overflow:hidden}</style>' +
-      '<script>window.atOptions=' + JSON.stringify({key: unit.key, format: 'iframe', height: unit.height, width: unit.width, params: {}}) + ';</script>' +
-      '<script data-cfasync="false" src="https://bauval.org/22/' + unit.key + '"></script>';
+    frame.src = adOrigin + '/adframes/' + unit.name + '/';
+    frame.referrerPolicy = 'strict-origin';
     return frame;
   }
 
@@ -40,12 +41,13 @@
     if (!host || !host.parentElement) return 0;
     const parent = host.parentElement;
     const style = getComputedStyle(parent);
-    return parent.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    return Math.min(document.documentElement.clientWidth,
+      parent.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));
   }
 
   function reconcile() {
     const chosen = new Map();
-    if (!excluded && !privacySignal && choice !== 'no' && choice === 'yes' && !matchMedia('print').matches) {
+    if (allowedParent && !excluded && !privacySignal && choice !== 'no' && choice === 'yes' && !matchMedia('print').matches) {
       const main = document.querySelector('main .ad-slot[data-ad-slot]:not(.footer-ad)');
       const footer = document.querySelector('.footer-ad[data-ad-slot]');
       if (!footer && !componentsReady && document.getElementById('layout-footer')) return;
@@ -158,6 +160,11 @@
     mountPreferences();
     mountNotice();
     if (excluded) return;
+    const footer = document.querySelector('.footer-ad[data-ad-slot]');
+    const outerFooter = footer?.closest?.('.site-footer');
+    if (outerFooter && footer.parentElement?.parentElement === outerFooter) {
+      outerFooter.insertBefore(footer, footer.parentElement);
+    }
     for (const host of document.querySelectorAll('.ad-slot[data-ad-slot]')) {
       const parent = host.parentElement;
       if (parent && !observed.has(parent)) {

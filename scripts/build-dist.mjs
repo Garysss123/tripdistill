@@ -102,6 +102,27 @@ for (const file of publicFiles) {
   fs.copyFileSync(requireSource(file), output);
 }
 
+// The public site can frame these only on the separate Pages origin. Do not
+// allow the supplier script to run with access to the main site origin.
+const adFrames = [
+  ['mobile', 'fd6e32d7025a51383bee44b33d5e3e1d', 320, 50],
+  ['wide', '5264a7b002da84fe43423f6a9ba1d242', 468, 60]
+];
+for (const [name, key, width, height] of adFrames) {
+  const directory = path.join(outputRoot, 'adframes', name);
+  fs.mkdirSync(directory, { recursive: true });
+  const options = JSON.stringify({key, format: 'iframe', height, width, params: {}});
+  const loader = JSON.stringify('<script data-cfasync="false" src="https://bauval.org/22/' + key + '"><' + '/script>');
+  const markup = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Advertisement</title>' +
+    '<style>html,body{margin:0;width:' + width + 'px;height:' + height + 'px;overflow:hidden}</style>' +
+    '<body><script>if (window.parent !== window && /^https:\\/\\/(?:www\\.)?tripdistill\\.com(?:\\/|$)/.test(document.referrer)) {' +
+    'window.atOptions=' + options + ';document.write(' + loader.replace(/</g, '\\x3c') + ');}</script></body></html>';
+  fs.writeFileSync(path.join(directory, 'index.html'), markup);
+}
+fs.appendFileSync(path.join(outputRoot, '_headers'), '\n/adframes/*\n' +
+  '  X-Robots-Tag: noindex, nofollow\n' +
+  '  Content-Security-Policy: frame-ancestors https://tripdistill.com https://www.tripdistill.com\n');
+
 const previewHarness = path.join(outputRoot, 'qa', 'tokyo-responsive', 'index.html');
 if (fs.existsSync(previewHarness)) {
   throw new Error('Ordinary builds must exclude the preview-only Tokyo QA harness.');
@@ -117,7 +138,7 @@ if (accidentallyPublishedLocalOnlyAssets.length) {
 const adLoader = /(<script\s+src="\/js\/adsense\.js)(?:\?[^"]*)?(")/g;
 for (const file of outputFiles.filter((name) => name.endsWith('.html'))) {
   const html = fs.readFileSync(file, 'utf8');
-  const revised = html.replace(adLoader, '<link rel="stylesheet" href="/css/ads.css?v=3">$1?v=adsterra-3$2');
+  const revised = html.replace(adLoader, '<link rel="stylesheet" href="/css/ads.css?v=3">$1?v=adsterra-4$2');
   if (revised !== html) fs.writeFileSync(file, revised);
 }
 
