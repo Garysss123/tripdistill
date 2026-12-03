@@ -111,11 +111,11 @@
   }
 
   const prompts = {
-    en: ['Cookie choices', 'Optional cookies allow Adsterra to display and measure banners. You can use the site without them.', 'Allow ad cookies', 'Essential only', 'Privacy policy'],
-    zh: ['Cookie 選項', '允許後，Adsterra 可能使用 Cookie 顯示及衡量廣告。不允許也能照常使用網站。', '允許廣告 Cookie', '僅必要 Cookie', '隱私權政策'],
-    ja: ['Cookie の設定', '許可すると、Adsterra が広告の表示や測定に Cookie を使用する場合があります。許可しなくてもサイトを利用できます。', '広告 Cookie を許可', '必須のみ', 'プライバシーポリシー'],
-    ko: ['쿠키 설정', '허용하면 Adsterra가 광고 표시와 측정에 쿠키를 사용할 수 있습니다. 허용하지 않아도 사이트를 이용할 수 있습니다.', '광고 쿠키 허용', '필수 쿠키만', '개인정보 처리방침'],
-    th: ['ตัวเลือกคุกกี้', 'หากอนุญาต Adsterra อาจใช้คุกกี้เพื่อแสดงและวัดผลโฆษณา คุณใช้เว็บไซต์ได้แม้ไม่อนุญาต', 'อนุญาตคุกกี้โฆษณา', 'เฉพาะคุกกี้ที่จำเป็น', 'นโยบายความเป็นส่วนตัว']
+    en: ['Cookie choices', 'TripDistill and its advertising partner use cookies to show and measure ads only if you allow them. You can still use the site if you decline.', 'Allow ad cookies', 'Essential only', 'Privacy policy'],
+    zh: ['Cookie 選項', 'TripDistill 和廣告合作夥伴只會在你同意後使用 Cookie 來顯示廣告及衡量成效。不同意也能照常使用網站。', '允許廣告 Cookie', '僅必要 Cookie', '隱私權政策'],
+    ja: ['Cookie の設定', 'TripDistill と広告パートナーは、同意がある場合にのみ、広告の表示と効果測定に Cookie を使用します。同意しなくてもサイトをご利用いただけます。', '広告 Cookie を許可', '必須のみ', 'プライバシーポリシー'],
+    ko: ['쿠키 설정', 'TripDistill과 광고 파트너는 동의한 경우에만 광고 표시와 효과 측정에 쿠키를 사용합니다. 동의하지 않아도 사이트를 이용할 수 있습니다.', '광고 쿠키 허용', '필수 쿠키만', '개인정보 처리방침'],
+    th: ['ตัวเลือกคุกกี้', 'TripDistill และพันธมิตรโฆษณาจะใช้คุกกี้เพื่อแสดงและวัดผลโฆษณาเมื่อคุณอนุญาตเท่านั้น คุณยังใช้งานเว็บไซต์ได้แม้ไม่อนุญาต', 'อนุญาตคุกกี้โฆษณา', 'เฉพาะคุกกี้ที่จำเป็น', 'นโยบายความเป็นส่วนตัว']
   };
   const locale = document.documentElement.lang.toLowerCase().split('-')[0];
   const prompt = prompts[locale] || prompts.en;

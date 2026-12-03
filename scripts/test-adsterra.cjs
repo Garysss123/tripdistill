@@ -60,6 +60,9 @@ const compact='fd6e32d7025a51383bee44b33d5e3e1d', wide='5264a7b002da84fe43423f6a
 for(const lang of ['en','zh-Hant','ja','ko','th']) {
   const a=boot({lang}); a.ready(); assert.equal(a.frames(),0);
   const n=a.header.afterElements[0], controls=n.children[1].children;
+  assert.ok(n.children[0].textContent.includes("TripDistill"));
+  assert.ok(!n.children[0].textContent.includes("Adsterra"));
+  assert.ok(n.children[0].children[0].href.endsWith("/privacy-policy/#advertising"));
   assert.ok(controls[0].textContent && controls[1].textContent);
   controls[0].listeners.click(); assert.ok(n.removed); assert.equal(a.consent(),'yes');
   verify(a.main,320,50,compact); verify(a.footer,468,60,wide);

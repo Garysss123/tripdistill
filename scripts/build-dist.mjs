@@ -138,7 +138,7 @@ if (accidentallyPublishedLocalOnlyAssets.length) {
 const adLoader = /(<script\s+src="\/js\/adsense\.js)(?:\?[^"]*)?(")/g;
 for (const file of outputFiles.filter((name) => name.endsWith('.html'))) {
   const html = fs.readFileSync(file, 'utf8');
-  const revised = html.replace(adLoader, '<link rel="stylesheet" href="/css/ads.css?v=3">$1?v=adsterra-4$2');
+  const revised = html.replace(adLoader, '<link rel="stylesheet" href="/css/ads.css?v=3">$1?v=adsterra-5$2');
   if (revised !== html) fs.writeFileSync(file, revised);
 }
 
