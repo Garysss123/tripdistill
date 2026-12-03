@@ -8,13 +8,21 @@
   background: none;
   border: 0;
   min-height: 0;
-  padding: .25rem 0;
+  padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   gap: .25rem;
   color: inherit;
 }
+
+.ad-slot[data-trip-ad-narrow] {
+  min-height: 0;
+  margin-block: 0;
+  gap: 0;
+}
+
+.ad-slot[data-trip-ad-narrow] > * { display: none; }
 
 .trip-ad-controls {
   display: flex;
@@ -36,6 +44,5 @@
 }
 
 .trip-ad-controls a { color: inherit; text-decoration: underline; }
-.trip-ad-space { width: min(320px, 100%); height: 50px; overflow: hidden; }
-.trip-ad-space iframe { display: block; width: 320px; height: 50px; border: 0; }
-@media (max-width: 359px) { .trip-ad-space { display: none; } }
+.trip-ad-space { width: min(var(--trip-ad-width), 100%); height: var(--trip-ad-height); overflow: hidden; }
+.trip-ad-space iframe { display: block; width: var(--trip-ad-width); height: var(--trip-ad-height); border: 0; }
