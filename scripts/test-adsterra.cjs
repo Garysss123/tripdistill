@@ -2,86 +2,74 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const code = fs.readFileSync('js/adsense.js', 'utf8');
+const key = 'tripdistill-adsterra-consent-v2';
 
 class El {
-  constructor(width = 0) {
-    this.children = []; this.dataset = {}; this.attrs = {}; this.listeners = {};
-    this.style = {setProperty: (name, value) => { this.style[name] = value; }};
-    this.clientWidth = width; this.isConnected = true;
+  constructor(width = 600) {
+    this.children = []; this.attrs = {}; this.listeners = {};
+    this.parentElement = {clientWidth: width};
+    this.style = {setProperty() {}};
   }
   replaceChildren(...children) { this.children = children; }
   append(...children) { this.children.push(...children); }
   setAttribute(name, value) { this.attrs[name] = value; }
-  toggleAttribute(name, on) { if (on) this.attrs[name] = ''; else delete this.attrs[name]; }
+  removeAttribute(name) { delete this.attrs[name]; }
   addEventListener(name, run) { this.listeners[name] = run; }
-  get firstChild() { return this.children[0]; }
+  after(...children) {this.afterElements = children;}
+  remove() {this.removed = true;}
 }
-
-function boot({lang = 'en', path = '/', hasMain = true, consent, mainWidth = 600, footerWidth = 600} = {}) {
-  const main = new El(mainWidth), footer = new El(footerWidth), extra = new El(mainWidth);
-  const listeners = {}, observed = new Map();
-  let footerLoaded = false;
+const flush = () => new Promise(resolve => setImmediate(resolve));
+function boot({lang='en',path='/',hasMain=true,mainWidth=600,footWidth=600,consent,legacyConsent,gpc=false,dnt='0'}={}) {
+  const main = new El(mainWidth), footer = new El(footWidth), heading = new El(), header = new El();
+  const listeners = {}; let footerLoaded=false, n=0, resize;
   vm.runInNewContext(code, {
-    location: {pathname: path},
-    localStorage: {getItem: () => consent, setItem: (_, value) => { consent = value; }},
-    matchMedia: () => ({matches: false}),
-    ResizeObserver: class {
-      constructor(run) { this.run = run; }
-      observe(host) { observed.set(host, this.run); }
-    },
-    window: {addEventListener: (name, run) => { listeners[name] = run; }},
-    document: {
-      readyState: 'complete', documentElement: {lang},
-      querySelectorAll: () => [...(hasMain ? [main, extra] : []), ...(footerLoaded ? [footer] : [])],
-      querySelector: selector => selector.startsWith('main') ? (hasMain ? main : null) : (footerLoaded ? footer : null),
-      createElement: tag => Object.assign(new El(), {tag})
-    }
+    location:{pathname:path}, navigator:{globalPrivacyControl:gpc,doNotTrack:dnt},
+    fetch:()=>{ throw Error("Consent must never use geolocation"); },
+    localStorage:{getItem:k=>k===key?consent:legacyConsent,setItem:(_,v)=>{consent=v;}},
+    matchMedia:()=>({matches:false}), getComputedStyle:()=>({paddingLeft:'0',paddingRight:'0'}),
+    ResizeObserver:class {constructor(run){resize=run;}observe(){}},
+    window:{addEventListener:(name,run)=>{listeners[name]=run;}},
+    document:{readyState:'complete',documentElement:{lang},getElementById:id=>id==='layout-header'?header:id==='layout-footer'?{}:id==='advertising'?heading:id==='trip-ad-preferences'&&heading.afterElements?{}:null,
+      querySelectorAll:()=>[...(hasMain?[main]:[]),...(footerLoaded?[footer]:[])],
+      querySelector:s=>s.startsWith('main')?(hasMain?main:null):(footerLoaded?footer:null),
+      createElement:tag=>{if(tag==='iframe')n++;return Object.assign(new El(),{tag});}}
   });
-  return {main, footer, extra, listeners, addFooter() { footerLoaded = true; listeners['tripdistill:components-ready'](); },
-    getConsent: () => consent, resize(host, width) { host.clientWidth = width; observed.get(host)(); }};
+  return {main,footer,heading,header,frames:()=>n,consent:()=>consent,
+    ready(){footerLoaded=true;listeners['tripdistill:components-ready']();},
+    resize(){resize();},storage(v){listeners.storage({key,newValue:v});}};
 }
-
-const frame = host => host.children[1].firstChild;
-const button = host => host.children[0].firstChild;
-function checkUnit(host, width, height, key) {
-  const actual = frame(host);
-  assert.equal(actual.tag, 'iframe');
-  assert.equal(actual.width, String(width));
-  assert.equal(actual.height, String(height));
-  const options = JSON.parse(actual.srcdoc.match(/window\.atOptions=(\{[^;]+\});/)[1]);
-  assert.equal(options.key, key); assert.equal(options.format, 'iframe');
-  assert.equal(options.width, width); assert.equal(options.height, height);
-  assert.ok(actual.srcdoc.includes('data-cfasync="false" src="https://bauval.org/22/' + key + '"'));
-  assert.ok(!actual.attrs.sandbox.includes('allow-same-origin'));
-  assert.ok(!actual.attrs.sandbox.includes('allow-top-navigation'));
+const get = h=>h.children[0];
+function verify(placement,w,h,adKey) {
+  const f=get(placement);
+  assert.equal(f.tag,'iframe');assert.equal(f.width,String(w));assert.equal(f.height,String(h));
+  const c=JSON.parse(f.srcdoc.match(/window\.atOptions=(\{[^;]+\});/)[1]);
+  assert.equal(c.key,adKey);assert.equal(c.width,w);assert.equal(c.height,h);
+  assert.ok(f.srcdoc.includes('data-cfasync="false" src="https://bauval.org/22/'+adKey+'"'));
+  assert.ok(!f.attrs.sandbox.includes('allow-same-origin'));
+  assert.ok(!f.attrs.sandbox.includes('allow-top-navigation'));
 }
-
-for (const [lang, label] of [['en','Allow Adsterra ads'],['zh-Hant','允許 Adsterra 廣告'],
-  ['ja','Adsterra の広告を許可'],['ko','Adsterra 광고 허용'],['th','อนุญาตโฆษณา Adsterra']]) {
-  const h = boot({lang});
-  h.addFooter();
-  assert.equal(h.extra.attrs['data-trip-ad-suppressed'], '');
-  assert.equal(button(h.main).textContent, label);
-  assert.equal(button(h.footer).textContent, label);
-  assert.equal(frame(h.main), undefined);
-  assert.equal(frame(h.footer), undefined);
-  button(h.main).listeners.click();
-  checkUnit(h.main, 320, 50, 'fd6e32d7025a51383bee44b33d5e3e1d');
-  checkUnit(h.footer, 468, 60, '5264a7b002da84fe43423f6a9ba1d242');
-  const first = frame(h.footer); h.addFooter(); assert.equal(frame(h.footer), first);
-  const saved = boot({lang, consent: h.getConsent()}); saved.addFooter();
-  assert.ok(frame(saved.main)); assert.ok(frame(saved.footer));
-  h.resize(h.main, 319); assert.equal(frame(h.main), undefined); assert.ok(frame(h.footer));
-  h.resize(h.main, 320); assert.ok(frame(h.main));
-  h.resize(h.footer, 467); assert.equal(frame(h.footer), undefined); assert.ok(frame(h.main));
-  h.resize(h.footer, 468); assert.ok(frame(h.footer));
-  button(h.footer).listeners.click();
-  assert.equal(frame(h.main), undefined); assert.equal(frame(h.footer), undefined); assert.equal(h.getConsent(), 'no');
+const compact='fd6e32d7025a51383bee44b33d5e3e1d', wide='5264a7b002da84fe43423f6a9ba1d242';
+for(const lang of ['en','zh-Hant','ja','ko','th']) {
+  const a=boot({lang}); a.ready(); assert.equal(a.frames(),0);
+  const n=a.header.afterElements[0], controls=n.children[1].children;
+  assert.ok(controls[0].textContent && controls[1].textContent);
+  controls[0].listeners.click(); assert.ok(n.removed); assert.equal(a.consent(),'yes');
+  verify(a.main,320,50,compact); verify(a.footer,468,60,wide);
+  assert.equal(a.main.children.length,1); assert.equal(a.footer.children.length,1);
+  const b=boot({lang,mainWidth:360,footWidth:360,consent:'yes'}); assert.equal(b.frames(),0); b.ready();
+  assert.equal(get(b.main),undefined); verify(b.footer,320,50,compact); assert.equal(b.frames(),1);
+  const same=get(b.footer); b.ready(); assert.equal(get(b.footer),same);
+  b.storage('no'); assert.equal(get(b.footer),undefined);
+  const g=boot({lang,hasMain:false,footWidth:341,consent:'yes'}); g.ready(); verify(g.footer,320,50,compact);
+  const p=boot({lang,path:'/zh/privacy-policy/',consent:'yes'}); p.ready(); assert.equal(p.frames(),0); assert.equal(p.header.afterElements,undefined);
+  const [disclosure,prefs]=p.heading.afterElements; assert.ok(disclosure.textContent.includes('Adsterra')); assert.equal(prefs.children.length,3);
+  prefs.children[1].listeners.click(); assert.equal(p.consent(),'no');
 }
-const mobile = boot({consent: 'yes', mainWidth: 345, footerWidth: 345}); mobile.addFooter();
-assert.ok(frame(mobile.main)); assert.equal(frame(mobile.footer), undefined);
-const greece = boot({path: '/zh/greece/', hasMain: false, consent: 'yes'}); greece.addFooter();
-assert.equal(greece.main.children.length, 0); assert.equal(frame(greece.footer).width, '468');
-const privacy = boot({path: '/zh/privacy-policy/', consent: 'yes'}); privacy.addFooter();
-assert.equal(privacy.main.children.length, 0); assert.equal(privacy.footer.attrs['data-trip-ad-suppressed'], '');
-console.log('PASS: five editions, two independent units, consent, opt-out, 319/320 and 467/468 width thresholds, utility exclusions.');
+const reject=boot(); reject.ready(); reject.header.afterElements[0].children[1].children[1].listeners.click();
+assert.equal(reject.consent(),'no'); assert.equal(reject.frames(),0); assert.ok(reject.header.afterElements[0].removed);
+for(const opts of [{consent:'no'},{gpc:true,consent:'yes'},{dnt:'1',consent:'yes'},{mainWidth:319,footWidth:319,consent:'yes'},{legacyConsent:'yes'},{legacyConsent:'no'}]){
+  const t=boot(opts);t.ready();assert.equal(t.frames(),0,JSON.stringify(opts));
+}
+const t=boot({consent:'yes',footWidth:467});t.ready();verify(t.footer,320,50,compact);
+t.footer.parentElement.clientWidth=468;t.resize();verify(t.footer,468,60,wide);verify(t.main,320,50,compact);
+console.log('PASS: consent and reject; five locales; desktop dual units; mobile footer; no duplicate; GPC/DNT; no geolocation.');
