@@ -96,6 +96,8 @@ const fixedFiles = new Set([
   'zh/sitemap.xml', 'ja/sitemap.xml', 'ko/sitemap.xml', 'th/sitemap.xml',
   'assets/images/greece-atlas.svg', 'css/greece.css', 'data/greece-guides.mjs',
   'css/site.css',
+  // Subsequent shared advertising integration only; no destination paths are opened.
+  'css/ads.css', 'js/adsense.js', 'scripts/test-adsterra.cjs',
   'data/search-index.json', 'data/substantive-route-ledger.mjs', 'package.json', 'sitemap.xml',
   'scripts/audit-greece.mjs', 'scripts/audit-photo-license-inventory.mjs', 'scripts/audit-site.mjs', 'scripts/audit-spain.mjs', 'scripts/build-dist.mjs', 'scripts/generate-greece.mjs',
   'scripts/visual-audit.mjs',

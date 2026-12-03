@@ -1374,4 +1374,4 @@ Area pages are full decision guides rather than thin location summaries. Each pa
 
 ## Advertising
 
-`js/adsense.js` loads publisher `ca-pub-1732059148394592` once per document. Empty `data-ad-slot` containers remain visual placeholders. Add a numeric AdSense unit ID to a container only after that unit is created in AdSense.
+The legacy `js/adsense.js` filename is kept for existing templates, but it no longer requests Google ads. Production builds cache-bust that loader and add `css/ads.css`. The first reserved content slot, or the reserved footer slot on guides without a content slot, hosts at most one 320 × 50 Adsterra iframe. The iframe is sandboxed, does not load until the visitor opts in, and is removed on opt-out or when the available width is less than 320 px. Utility pages remain ad-free. The five editions present the same enable/disable choice and link to the provider's privacy policy. Existing Google `ads.txt` authorization is unchanged; only add Adsterra seller entries supplied for this site by the provider.

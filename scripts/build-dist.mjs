@@ -112,6 +112,15 @@ const accidentallyPublishedLocalOnlyAssets = retainedLocalOnlyAssets.filter((rel
 if (accidentallyPublishedLocalOnlyAssets.length) {
   throw new Error(`Build must retain but not publish rights-review assets: ${accidentallyPublishedLocalOnlyAssets.join(', ')}`);
 }
+// Cache-bust the legacy advertising loader on production HTML without
+// rewriting editorial sources or their locale catalogs.
+const adLoader = /(<script\s+src="\/js\/adsense\.js)(?:\?[^"]*)?(")/g;
+for (const file of outputFiles.filter((name) => name.endsWith('.html'))) {
+  const html = fs.readFileSync(file, 'utf8');
+  const revised = html.replace(adLoader, '<link rel="stylesheet" href="/css/ads.css">$1?v=adsterra-1$2');
+  if (revised !== html) fs.writeFileSync(file, revised);
+}
+
 const sitemap = fs.readFileSync(requireSource('sitemap.xml'), 'utf8');
 const publishedPaths = [...sitemap.matchAll(/<loc>(https:\/\/tripdistill\.com[^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
 const missingPublishedRoutes = publishedPaths.filter((pathname) => {
